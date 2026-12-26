@@ -38,8 +38,7 @@ html.eingebettet .mlk{max-width:720px}html.eingebettet .mlk canvas{max-height:no
 <div class="leiste"><label class="tag" for="mlk-tag"><span>Uhrzeit einstellen, hellblau läuft das Datum mit</span><input id="mlk-tag" class="r-tag" type="range" min="-180" max="221.25" step="1.25" value="0"><span class="band" aria-hidden="true"></span><span class="skala" aria-hidden="true"></span></label></div>
 <div class="leiste"><label for="mlk-ring">Datumanzeiger durchsichtig machen<input id="mlk-ring" class="r-ring" type="range" min="0" max="100" value="0"></label><label for="mlk-trieb">Trieb durchsichtig machen<input id="mlk-trieb" class="r-trieb" type="range" min="0" max="100" value="0"></label></div>
 <div class="leiste"><button type="button" class="wechsel" aria-pressed="false">Datumwechsel zeigen</button><button type="button" class="oval" aria-pressed="false">Ovale Öffnung zeigen</button><button type="button" class="run" aria-pressed="false">Laufen lassen</button><button type="button" class="neu">Zurücksetzen</button></div>
-<div class="leiste"><button type="button" data-blick="schraeg" aria-pressed="true">Ansicht schräg</button><button type="button" data-blick="oben" aria-pressed="false">Ansicht von oben</button><button type="button" data-blick="nah" aria-pressed="false">Nahansicht</button></div>
-<p class="hilfe">«Datumwechsel zeigen» läuft langsam durch den Schaltvorgang und macht Datumanzeiger und Trieb durchsichtig, damit du Finger und Malteserkreuz siehst. Der Regler «Uhrzeit einstellen» führt durch einen ganzen Tag und weiter bis 2.45 Uhr, eine Stunde nach dem Schalten. Du kannst auch direkt am Modell drehen: Drehe das grüne Stundenrad oder das rote 24-Stundenrad vorwärts und rückwärts. Den hellblauen Datumanzeiger schiebst du von Hand im Gegenuhrzeigersinn. Er rastet zweimal pro Tag ein. Liegt er über dem roten Rad, mache ihn zuerst durchsichtig. Ziehst du auf der Platine oder neben dem Modell, dreht sich die Ansicht.</p>
+<p class="hilfe">«Datumwechsel zeigen» läuft langsam durch den Schaltvorgang und macht Datumanzeiger und Trieb durchsichtig, damit du Finger und Malteserkreuz siehst. Der Regler «Uhrzeit einstellen» führt durch einen ganzen Tag und weiter bis 2.45 Uhr, eine Stunde nach dem Schalten. Du kannst auch direkt am Modell drehen: Drehe das grüne Stundenrad oder das rote 24-Stundenrad vorwärts und rückwärts. Den hellblauen Datumanzeiger schiebst du von Hand im Gegenuhrzeigersinn. Er rastet zweimal pro Tag ein. Liegt er über dem roten Rad, mache ihn zuerst durchsichtig. Ziehst du auf der Platine oder neben dem Modell, dreht sich die Ansicht. Mit zwei Fingern vergrösserst du das Bild, am Computer mit der Trackpad-Geste oder mit Ctrl und Mausrad. Vergrössert verschiebst du es durch Ziehen auf der Platine oder mit zwei Fingern.</p>
 </div>
 <script>
 (function(){
@@ -51,6 +50,8 @@ html.eingebettet .mlk{max-width:720px}html.eingebettet .mlk canvas{max-height:no
    s.teil['Feder'].b=[px,py,dx,dy,L,winkel];        federnd biegen: Einspannpunkt, Richtung, Laenge, Winkel
    s.teil['Bruecke'].a=.35;                         Deckkraft
    s.ansicht('schraeg'|'oben'|{az,ho,zoom,ziel});   weich ueberblendet
+   s.treffer(x,y,['Rad']);                          Teil unter dem Zeiger
+   s.feld([{text:'Von oben',ansicht:'oben'}]);      Knoepfe direkt im Ansichtsfeld
    s.neu();                                         zeichnet beim naechsten Bild                                   */
 const FusionStil=(()=>{
   /* ---------- Festwerte des Profils ---------- */
@@ -135,15 +136,46 @@ const FusionStil=(()=>{
     }
     /* ---------- Ansicht ---------- */
     function ansicht(v,sofort){const q=typeof v==='string'?{zoom:1,ziel:mitte,...st.ansichten[v]}:{...kam,...v};if(sofort){Object.assign(kam,q,{ziel:[...q.ziel]});zu=null}else{q.az=kam.az+((q.az-kam.az+540)%360+360)%360-180;zu={von:{...kam,ziel:[...kam.ziel]},q,t:0}}schmutz=true}
-    let vor=0;function schritt(jetzt){const d=Math.min(50,jetzt-vor);vor=jetzt;if(zu){zu.t=Math.min(1,zu.t+d/600);const s=zu.t*zu.t*(3-2*zu.t),m=(a,b)=>a+(b-a)*s;kam.az=m(zu.von.az,zu.q.az);kam.ho=m(zu.von.ho,zu.q.ho);kam.zoom=m(zu.von.zoom,zu.q.zoom);kam.ziel=zu.von.ziel.map((v,i)=>m(v,zu.q.ziel[i]));if(zu.t>=1)zu=null;schmutz=true}
+    let vor=0;function schritt(jetzt){const d=Math.min(50,jetzt-vor);vor=jetzt;if(zu){zu.t=Math.min(1,zu.t+d/600);const s=zu.t*zu.t*(3-2*zu.t),m=(a,b)=>a+(b-a)*s;kam.az=m(zu.von.az,zu.q.az);kam.ho=m(zu.von.ho,zu.q.ho);kam.zoom=m(zu.von.zoom,zu.q.zoom);kam.ziel=zu.von.ziel.map((v,i)=>m(v,zu.q.ziel[i]));if(zu.t>=1)zu=null;cv.style.touchAction=opt.drehen===false?cv.style.touchAction:nahe()?'none':'pan-y';schmutz=true}
       if(schmutz){schmutz=false;zeichne()}}
-    /* Ziehen dreht die Ansicht, die senkrechte Fingerbewegung bleibt zum Scrollen frei */
-    if(opt.drehen!==false){let g=null;cv.style.touchAction='pan-y';cv.style.cursor='grab';
-      cv.addEventListener('pointerdown',e=>{if(e.button)return;g={x:e.clientX,y:e.clientY};cv.setPointerCapture(e.pointerId);cv.style.cursor='grabbing';zu=null});
-      cv.addEventListener('pointermove',e=>{if(!g)return;kam.az-=(e.clientX-g.x)*.35;if(e.pointerType==='mouse')kam.ho=Math.min(90,Math.max(12,kam.ho+(e.clientY-g.y)*.3));g={x:e.clientX,y:e.clientY};schmutz=true});
-      for(const n of['pointerup','pointercancel'])cv.addEventListener(n,()=>{g=null;cv.style.cursor='grab'})}
+    /* ---------- Gesten: ein Finger oder Maus ziehen dreht, in der vergroesserten Ansicht verschiebt es den Ausschnitt (Umschalttaste oder rechte Taste: drehen).
+       Zwei Finger, Ctrl+Mausrad und die Trackpad-Geste zoomen auf die Stelle unter den Fingern.
+       opt.greifen(e)=true: Die Seite braucht diesen Zeiger selber, zum Beispiel um ein Rad zu drehen. opt.beiGeste(): Ansicht wurde von Hand veraendert */
+    const ZMAX=8,nahe=()=>kam.zoom>1.03,melde=()=>{cv.style.touchAction=nahe()?'none':'pan-y';schmutz=true;if(opt.beiGeste)opt.beiGeste()};let zweiFinger=false;
+    function schiebe(dx,dy){kamera();const w=cv.clientWidth/2,h=cv.clientHeight/2,z=kam.ziel;for(let i=0;i<3;i++)z[i]+=-dx/w*cam.hx*cam.x[i]+dy/h*cam.hy*cam.y[i];
+      /* nicht aus dem Modell hinausschieben; ganz herausgezoomt steht es wieder in der Mitte */
+      const gx=cam.hx*Math.max(0,kam.zoom-1),gy=cam.hy*Math.max(0,kam.zoom-1),d=z.map((v,i)=>v-mitte[i]),u=d[0]*cam.x[0]+d[1]*cam.x[1]+d[2]*cam.x[2],v=d[0]*cam.y[0]+d[1]*cam.y[1]+d[2]*cam.y[2],a=Math.min(gx,Math.max(-gx,u)),b=Math.min(gy,Math.max(-gy,v));
+      kam.ziel=mitte.map((m,i)=>m+a*cam.x[i]+b*cam.y[i])}
+    function zoome(f,cx,cy){zu=null;const r=cv.getBoundingClientRect(),X=cx-r.left-r.width/2,Y=cy-r.top-r.height/2,z=Math.min(ZMAX,Math.max(1,kam.zoom*f)),k=z/kam.zoom;kam.zoom=z;schiebe(X*(1-k),Y*(1-k));melde()}
+    if(opt.gesten!==false&&opt.drehen!==false){let g=null,p2=null;cv.style.touchAction='pan-y';cv.style.cursor='grab';
+      cv.addEventListener('pointerdown',e=>{if(e.pointerType==='touch'&&!e.isPrimary){g=null;return}if(e.button&&e.button!==2)return;if(opt.greifen&&opt.greifen(e)){g=null;return}
+        g={id:e.pointerId,x:e.clientX,y:e.clientY,dreh:e.shiftKey||e.button===2};cv.setPointerCapture(e.pointerId);cv.style.cursor='grabbing';zu=null});
+      cv.addEventListener('pointermove',e=>{if(!g||e.pointerId!==g.id||zweiFinger)return;const dx=e.clientX-g.x,dy=e.clientY-g.y;g.x=e.clientX;g.y=e.clientY;if(!dx&&!dy)return;
+        if(nahe()&&!g.dreh)schiebe(dx,dy);else{kam.az-=dx*.35;if(e.pointerType==='mouse')kam.ho=Math.min(90,Math.max(12,kam.ho+dy*.3))}melde()});
+      for(const n of['pointerup','pointercancel'])cv.addEventListener(n,e=>{if(g&&e.pointerId===g.id){g=null;cv.style.cursor='grab'}});
+      cv.addEventListener('contextmenu',e=>{if(nahe())e.preventDefault()});
+      const lage=e=>{const[a,b]=e.touches;return{x:(a.clientX+b.clientX)/2,y:(a.clientY+b.clientY)/2,d:Math.max(20,Math.hypot(a.clientX-b.clientX,a.clientY-b.clientY))}};
+      cv.addEventListener('touchstart',e=>{if(e.touches.length===2){e.preventDefault();zweiFinger=true;g=null;p2=lage(e)}},{passive:false});
+      cv.addEventListener('touchmove',e=>{if(!p2||e.touches.length!==2){if(zweiFinger)e.preventDefault();return}e.preventDefault();const q=lage(e);zoome(q.d/p2.d,q.x,q.y);schiebe(q.x-p2.x,q.y-p2.y);p2=q},{passive:false});
+      for(const n of['touchend','touchcancel'])cv.addEventListener(n,e=>{if(e.touches.length<2)p2=null;if(!e.touches.length)zweiFinger=false});
+      cv.addEventListener('wheel',e=>{if(!e.ctrlKey&&!e.metaKey)return;e.preventDefault();zoome(Math.exp(-Math.max(-25,Math.min(25,e.deltaY*(e.deltaMode?16:1)))*.01),e.clientX,e.clientY)},{passive:false});
+      let gs=1;if(!('ontouchstart'in window)){cv.addEventListener('gesturestart',e=>{e.preventDefault();gs=1});cv.addEventListener('gesturechange',e=>{e.preventDefault();zoome(e.scale/gs,e.clientX,e.clientY);gs=e.scale})}}
+    /* Knoepfe direkt im Ansichtsfeld: s.feld([{text:'Von oben',ansicht:'oben'},{text:'Nah',ansicht:{...}}]). Der erste steht oben rechts, der letzte oben links. Ein zweiter Druck fuehrt zur schraegen Ansicht zurueck */
+    function feld(liste_){const k=document.createElement('div'),l=document.createElement('div');k.style.cssText='position:relative';l.style.cssText='position:absolute;top:8px;left:8px;right:8px;display:flex;flex-direction:row-reverse;justify-content:space-between;z-index:2;pointer-events:none';cv.before(k);k.append(cv,l);
+      const kn=liste_.map(q=>{const b=document.createElement('button');b.type='button';b.textContent=q.text;if(q.titel)b.setAttribute('aria-label',q.titel);b.setAttribute('aria-pressed','false');b.style.cssText='font:inherit;font-size:14px;line-height:1.2;min-height:44px;padding:4px 12px;border-radius:8px;border:1px solid #8b8f9a;cursor:pointer;touch-action:manipulation;pointer-events:auto';l.append(b);return b});
+      const marke=i=>kn.forEach((b,j)=>{const an=i===j;b.setAttribute('aria-pressed',an);b.style.background=an?'#1f335e':'rgba(255,255,255,.88)';b.style.color=an?'#fff':'#1c1d22'});let wahl=-1;marke(-1);
+      kn.forEach((b,i)=>b.addEventListener('click',()=>{wahl=wahl===i?-1:i;marke(wahl);ansicht(wahl<0?'schraeg':liste_[i].ansicht)}));
+      const vorher=opt.beiGeste;opt.beiGeste=()=>{if(wahl>=0){const a=liste_[wahl].ansicht;if(kam.ho<89.5||typeof a!=='string'&&kam.zoom<1.03){wahl=-1;marke(-1)}}if(vorher)vorher()};
+      return{el:l,loese(){wahl=-1;marke(-1)}}}
+    /* Welches der genannten Teile liegt unter dem Zeiger? x,y in CSS-Pixeln der Leinwand */
+    function treffer(x,y,namen){kamera();const X=2*x/cv.clientWidth-1,Y=1-2*y/cv.clientHeight;let tief=9,wer=null;
+      for(const n of namen){const p=teil[n],M=mal(cam.V,p.m),q=new Float32Array(p.V.length),V=p.V,D=p.D;
+        for(let i=0;i<V.length;i+=3)for(let j=0;j<3;j++)q[i+j]=M[j]*V[i]+M[4+j]*V[i+1]+M[8+j]*V[i+2]+M[12+j];
+        for(let i=0;i<D.length;i+=3){const a=3*D[i],b=3*D[i+1],c=3*D[i+2],f=(u,v)=>(q[v]-q[u])*(Y-q[u+1])-(q[v+1]-q[u+1])*(X-q[u]),e=f(a,b),g=f(b,c),h=f(c,a);
+          if((e>=0&&g>=0&&h>=0)||(e<=0&&g<=0&&h<=0)){const w=e+g+h;if(!w)continue;const z=(g*q[a+2]+h*q[b+2]+e*q[c+2])/w;if(z<tief){tief=z;wer=n}}}}
+      return wer}
     new ResizeObserver(()=>{schmutz=true}).observe(cv);
-    return{teil,liste,kam,ansicht,schritt,zeichne,neu(){schmutz=true},kamera(){kamera();return cam},mitte}
+    return{teil,liste,kam,treffer,feld,zoome,schiebe,ansicht,schritt,zeichne,neu(){schmutz=true},kamera(){kamera();return cam},mitte}
   }
   return Object.assign(FusionStil,{dreh,mal,FARBEN,STIL});
 })();
@@ -153,7 +185,7 @@ async function start(root,DATA){
   const $=s=>root.querySelector(s),cv=$('canvas'),d=DATA.sim,RAD=Math.PI/180;
   /* Farben nach dem Buch, Abb. 9-15: Stundenrad und Rueckstellfeder gruen, 24h-Rad rot, Scheibe mit Finger dunkelblau, Malteserkreuz magenta,
      Datumanzeiger hellblau, Zwischenrad und Trieb schwarz gezeichnet (hier grau, damit die Kanten sichtbar bleiben) */
-  const S=await FusionStil(cv,DATA.paket,{drehen:false}),t=S.teil,dreh=FusionStil.dreh;
+  const S=await FusionStil(cv,DATA.paket,{greifen:e=>!!pick(e)}),t=S.teil,dreh=FusionStil.dreh;
   const weiss=[.93,.92,.88];t.MRad.farbe=weiss;   /* Pfeil auf der dunkelblauen Scheibe hell, sonst sieht man ihn nicht */
   /* ---------- Bewegung ----------
      w   Drehung des 24h-Rads in Grad ab Mittag (vorwaerts positiv)
@@ -226,25 +258,26 @@ async function start(root,DATA){
   function pick(ev){const r=hitZ(ev,10.2),p=hitZ(ev,3),s=hitZ(ev,-5),R=Math.hypot(...r),a=Math.hypot(...s)/27,b=Math.hypot(p[0]-d.A[0],p[1]-d.A[1])/32,k=Math.min(a,b)<=1?(a<b?'std':'rad'):null;
     if(R>72&&R<99&&(opR>.35&&!ovalTo||k!=='rad'))return'ring';return k}
   const ang=(ev,k)=>{const[c,z]=PIV[k],p=hitZ(ev,z);return Math.atan2(p[1]-c[1],p[0]-c[0])};
-  const cursor=k=>{cv.style.cursor=drag||blick?'grabbing':k?'pointer':'grab';if(hot!==k){hot=k;dirty=true}};
+  const cursor=k=>{cv.style.cursor=drag?'grabbing':k?'pointer':'grab';if(hot!==k){hot=k;dirty=true}};
   cv.addEventListener('touchstart',e=>{if(e.touches.length===1&&pick(e.touches[0]))e.preventDefault()},{passive:false});
-  cv.style.touchAction='pan-y';let blick=null;   /* neben den Raedern gezogen: Ansicht drehen, senkrechtes Wischen bleibt zum Scrollen frei */
-  cv.addEventListener('pointerdown',e=>{if(e.button||drag||blick)return;const k=pick(e);if(!k){blick={x:e.clientX,y:e.clientY,id:e.pointerId};cv.setPointerCapture(e.pointerId);cursor(null);return}cv.setPointerCapture(e.pointerId);stop();want=0;noteT=0;if(k==='ring')ret=false;drag={k,a:ang(e,k),id:e.pointerId};cursor(k);dirty=true});
-  cv.addEventListener('pointermove',e=>{if(blick){if(e.pointerId!==blick.id)return;S.ansicht({az:S.kam.az-(e.clientX-blick.x)*.35,ho:e.pointerType==='mouse'?Math.min(90,Math.max(15,S.kam.ho+(e.clientY-blick.y)*.3)):S.kam.ho},true);blick.x=e.clientX;blick.y=e.clientY;knopf(null);return}if(!drag){if(e.pointerType==='mouse')cursor(pick(e));return}if(e.pointerId!==drag.id)return;
+  /* Neben den Raedern gezogen dreht oder verschiebt fusion-stil.js die Ansicht. Zwei Finger zoomen immer: angefangenes Ziehen am Rad beenden */
+  cv.addEventListener('pointerdown',e=>{if(e.pointerType==='touch'&&!e.isPrimary){loslassen(null);return}if(e.button||drag)return;const k=pick(e);if(!k)return;cv.setPointerCapture(e.pointerId);stop();want=0;noteT=0;if(k==='ring')ret=false;drag={k,a:ang(e,k),id:e.pointerId};cursor(k);dirty=true});
+  cv.addEventListener('pointermove',e=>{if(!drag){if(e.pointerType==='mouse'&&!e.buttons)cursor(pick(e));return}if(e.pointerId!==drag.id)return;
     const a=ang(e,drag.k);let v=a-drag.a;v-=2*Math.PI*Math.round(v/2/Math.PI);drag.a=a;v/=RAD;
     if(drag.k==='std')want-=v/2;else if(drag.k==='rad')want-=v;else hand(v,performance.now());dirty=true});
   const los=now=>{if(h>=KIPP)zahn(now);ret=h>0;dirty=true};
-  const up=e=>{if(blick&&e.pointerId===blick.id){blick=null;cursor(null);return}if(!drag||e.pointerId!==drag.id)return;const r=drag.k==='ring';drag=null;if(r)los(performance.now());cursor(e.pointerType==='mouse'?pick(e):null);dirty=true};
+  function loslassen(k){if(!drag||drag.id<0)return;const r=drag.k==='ring';drag=null;if(r)los(performance.now());cursor(k);dirty=true}
+  const up=e=>{if(drag&&e.pointerId===drag.id)loslassen(e.pointerType==='mouse'?pick(e):null)};
   cv.addEventListener('pointerup',up);cv.addEventListener('pointercancel',up);cv.addEventListener('pointerleave',()=>drag||cursor(null));
   const run=$('.run'),wx=$('.wechsel'),ov=$('.oval'),rR=$('.r-ring'),rT=$('.r-trieb'),druck=(b,v)=>b.setAttribute('aria-pressed',v?'true':'false');
   function stop(){play=0;if(demo){demo=0;want=0}druck(wx,0);run.textContent='Laufen lassen';druck(run,0)}
-  /* Ansichten: schraeg wie im Darstellungsprofil, genau von oben, nah auf Finger und Malteserkreuz */
-  const BL={schraeg:'schraeg',oben:'oben',nah:{az:-90,ho:90,zoom:2.7,ziel:[54,-24,5]}},bk=[...root.querySelectorAll('[data-blick]')];
-  const knopf=n=>bk.forEach(b=>druck(b,b.dataset.blick===n)),blicke=n=>{S.ansicht(BL[n]);knopf(n)};bk.forEach(b=>b.onclick=()=>blicke(b.dataset.blick));
+  /* Knoepfe direkt im Bild: genau von oben und nah auf Finger und Malteserkreuz. Zweiter Druck fuehrt zur schraegen Ansicht */
+  const NAH={az:-90,ho:90,zoom:2.7,ziel:[54,-24,5]},kNah=S.feld([{text:'Von oben',titel:'Ansicht von oben',ansicht:'oben'},{text:'Nah',titel:'Nahansicht von oben',ansicht:NAH}]).el.lastChild;
+  const nahe=()=>{if(kNah.getAttribute('aria-pressed')==='true')S.ansicht(NAH);else kNah.click()};
   run.onclick=()=>{if(play)stop();else{stop();play=1;run.textContent='Anhalten';druck(run,1)}};
   /* Datumwechsel: zuerst rasch auf 22.30 Uhr, dann langsam bis 1.50 Uhr, Datumanzeiger und Trieb halb durchsichtig */
-  wx.onclick=()=>{if(demo){stop();return}stop();demo=1;druck(wx,1);want=((157.5-phase())%360+360)%360;if(+rR.value<65)rR.value=65;if(+rT.value<65)rT.value=65;regler();if(ovalTo)ov.onclick();blicke('nah')};
-  ov.onclick=()=>{ovalTo=ovalTo?0:1;druck(ov,ovalTo);if(ovalTo)blicke('nah')};
+  wx.onclick=()=>{if(demo){stop();return}stop();demo=1;druck(wx,1);want=((157.5-phase())%360+360)%360;if(+rR.value<65)rR.value=65;if(+rT.value<65)rT.value=65;regler();if(ovalTo)ov.onclick();nahe()};
+  ov.onclick=()=>{ovalTo=ovalTo?0:1;druck(ov,ovalTo);if(ovalTo)nahe()};
   $('.neu').onclick=()=>{stop();neu()};
   /* Regler fuer die Uhrzeit: 0 Uhr (w = -180) bis 2.45 Uhr am naechsten Tag (w = 221.25), eine Stunde nach dem Schalten */
   const rZ=$('.r-tag'),ZA=-180,ZE=221.25,uhr=v=>{const m=Math.round((v/15+12)*60);return two((m/60|0)%24)+':'+two(m%60)+' Uhr'+(m>=1440?' am nächsten Tag':'')};
